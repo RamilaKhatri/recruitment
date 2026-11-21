@@ -1,0 +1,125 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CANDIDATE
+  HR_ADMIN
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  TEMPORARY
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  SHORTLISTED
+  INTERVIEW
+  SELECTED
+  REJECTED
+  WITHDRAWN
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  password     String
+  role         UserRole      @default(CANDIDATE)
+  phone        String?
+  portfolioUrl String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  applications Application[]
+  hrNotes      HRNote[]
+  jobsCreated  JobVacancy[]  @relation("JobCreator")
+}
+
+model Department {
+  id        String       @id @default(uuid())
+  name      String       @unique
+  createdAt DateTime     @default(now())
+
+  jobs      JobVacancy[]
+}
+
+model JobVacancy {
+  id              String         @id @default(uuid())
+  title           String
+  description     String
+  responsibilities String?
+  qualifications String?
+  location        String
+  employmentType  EmploymentType
+  salaryRange     String?
+  deadline        DateTime?
+  status          JobStatus      @default(DRAFT)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  departmentId    String
+  department      Department     @relation(fields: [departmentId], references: [id])
+
+  createdById     String
+  createdBy       User           @relation("JobCreator", fields: [createdById], references: [id])
+
+  applications    Application[]
+}
+
+model Application {
+  id                String            @id @default(uuid())
+  coverLetter       String?
+  resumeUrl         String
+  experienceLevel   String?
+  expectedSalary    Decimal?          @db.Decimal(12, 2)
+  status            ApplicationStatus @default(SUBMITTED)
+  submittedAt       DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  candidateId       String
+  candidate         User              @relation(fields: [candidateId], references: [id])
+
+  jobVacancyId      String
+  jobVacancy        JobVacancy        @relation(fields: [jobVacancyId], references: [id])
+
+  hrNotes           HRNote[]
+
+  @@unique([candidateId, jobVacancyId])
+  @@index([status])
+  @@index([jobVacancyId])
+}
+
+model HRNote {
+  id            String      @id @default(uuid())
+  content       String
+  createdAt     DateTime    @default(now())
+
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id])
+
+  authorId      String
+  author        User        @relation(fields: [authorId], references: [id])
+}
