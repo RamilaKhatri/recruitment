@@ -1,122 +1,141 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes
+} from "react-router-dom";
+
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Job from "./pages/Jobs";
+import MyApplication from "./pages/MyApplication";
+
+import HRLayout from "./components/hr/HRLayout";
+import HRDashboard from "./pages/hr/HRDashboard";
+import HRApplications from "./pages/hr/HRApplications";
+import HRApplicationDetail from "./pages/hr/HRApplicationDetail";
+import HRVacancies from "./pages/hr/HRVacancies";
+import HRDepartments from "./pages/hr/HRDepartments";
+import VacancyForm from "./pages/hr/VacancyForm";
+
+import { clearSession, setSession, useAuth } from "./utils/auth";
+
+const API_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
+)
+  .trim()
+  .replace(/\/$/, "");
 
 function App() {
-  const [count, setCount] = useState(0)
+  const { token, isHR } = useAuth();
+  const [checkingSession, setCheckingSession] = useState(Boolean(token));
+
+  useEffect(() => {
+    if (!token) return;
+
+    let cancelled = false;
+
+    fetch(`${API_URL}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          if (!cancelled) clearSession();
+          return;
+        }
+
+        const data = await response.json();
+
+        if (!cancelled && data.user) {
+          setSession(token, data.user);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) clearSession();
+      })
+      .finally(() => {
+        setCheckingSession(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  if (checkingSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <div
+          role="status"
+          className="rounded-xl bg-white px-6 py-4 text-sm font-medium text-slate-600 shadow-sm ring-1 ring-slate-200"
+        >
+          Checking session...
+        </div>
+      </div>
+    );
+  }
+
+  const roleHome = isHR ? "/hr/dashboard" : "/dashboard";
+  const candidateOnly = (element) =>
+    token && !isHR ? element : <Navigate to={token ? roleHome : "/login"} replace />;
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            token ? <Navigate to={roleHome} replace /> : <Login />
+          }
+        />
+
+        <Route
+          path="/dashboard"
+          element={candidateOnly(<Dashboard />)}
+        />
+
+        <Route path="/jobs" element={candidateOnly(<Job />)} />
+
+        <Route
+          path="/my-applications"
+          element={candidateOnly(<MyApplication />)}
+        />
+
+        <Route
+          path="/hr"
+          element={
+            token && isHR ? (
+              <HRLayout />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
         >
-          Count is {count}
-        </button>
-      </section>
+          <Route
+            index
+            element={<Navigate to="/hr/dashboard" replace />}
+          />
+          <Route path="dashboard" element={<HRDashboard />} />
+          <Route path="applications" element={<HRApplications />} />
+          <Route path="applications/:id" element={<HRApplicationDetail />} />
+          <Route path="vacancies" element={<HRVacancies />} />
+          <Route path="departments" element={<HRDepartments />} />
+          <Route path="vacancies/new" element={<VacancyForm />} />
+          <Route path="vacancies/:id/edit" element={<VacancyForm />} />
+        </Route>
 
-      <div className="ticks"></div>
+        <Route
+          path="/"
+          element={
+            <Navigate to={token ? roleHome : "/login"} replace />
+          }
+        />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;

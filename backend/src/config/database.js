@@ -1,7 +1,11 @@
 
+import net from "node:net";
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../generated/prisma/client";
+import { PrismaClient } from "../../generated/prisma/client.ts";
+
+net.setDefaultAutoSelectFamily(false);
+
 
 // Read the database connection string from backend/.env
 const connectionString = process.env.DATABASE_URL;
