@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.VITE_API_BASE_URL;
+import api, { getErrorMessage } from "../utils/api";
+import { getToken } from "../utils/auth";
 
 const WITHDRAWABLE_STATUSES = ["SUBMITTED", "UNDER_REVIEW", "SHORTLISTED"];
 
@@ -31,7 +32,7 @@ function MyApplication() {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const token = localStorage.getItem("token");
+  const token = getToken();
 
   useEffect(() => {
     const fetchApplications = async () => {
@@ -42,30 +43,19 @@ function MyApplication() {
       }
 
       try {
-        const response = await fetch(
-          `${API_URL}/api/applications/my`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`
-            }
-          }
-        );
+        const response = await api.get("/applications/my");
+        const data = response.data;
 
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
+        if (!data.success) {
           throw new Error(
             data.message || "Unable to retrieve applications."
           );
         }
 
         setApplications(data.applications || []);
-
       } catch (err) {
         console.error("Applications error:", err);
-        setError(err.message);
+        setError(getErrorMessage(err, "Unable to retrieve applications."));
       } finally {
         setLoading(false);
       }
@@ -88,20 +78,12 @@ function MyApplication() {
     setWithdrawingId(application.id);
 
     try {
-      const response = await fetch(
-        `${API_URL}/api/applications/${application.id}/withdraw`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          }
-        }
+      const response = await api.patch(
+        `/applications/${application.id}/withdraw`
       );
+      const data = response.data;
 
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
+      if (!data.success) {
         throw new Error(
           data.message || "Unable to withdraw application."
         );
@@ -119,7 +101,7 @@ function MyApplication() {
       );
     } catch (err) {
       console.error("Withdraw error:", err);
-      setWithdrawError(err.message || "Unable to withdraw application.");
+      setWithdrawError(getErrorMessage(err, "Unable to withdraw application."));
     } finally {
       setWithdrawingId(null);
     }

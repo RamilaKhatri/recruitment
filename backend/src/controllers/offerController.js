@@ -1,3 +1,4 @@
+import { getFrontendUrl } from "../config/app.js";
 import { prisma } from "../config/database.js";
 import {
   sendOfferNotification,
@@ -335,7 +336,7 @@ const serializeCandidateOffer = (offer) => ({
 });
 
 const dashboardUrlFor = (offer) =>
-  `${process.env.FRONTEND_URL || "http://localhost:5173"}/my-offers?offer=${encodeURIComponent(offer.id)}`;
+  `${getFrontendUrl()}/my-offers?offer=${encodeURIComponent(offer.id)}`;
 
 const buildOfferEmailDetails = (offer, extra = {}) => ({
   candidateName: offer.application?.candidate?.name || "Candidate",

@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-const API_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
-)
-  .trim()
-  .replace(/\/$/, "");
+import { getApiUrl } from "../config/api";
 
 const inputClassName =
   "block w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100";
@@ -27,7 +23,7 @@ function ForgotPassword() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/forgot-password`, {
+      const response = await fetch(getApiUrl("api/auth/forgot-password"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email })

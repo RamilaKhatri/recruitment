@@ -4,6 +4,7 @@ import express from "express";
 import cors from "cors";
 
 import { createRouteHandler } from "uploadthing/express";
+import { getAllowedFrontendOrigins } from "./config/app.js";
 import { uploadRouter } from "./utils/uploadthing.js";
 import { prisma } from "./config/database.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -28,18 +29,13 @@ import vacancyRoutes, {
 
 const app = express();
 
-const allowedOrigins = [
-  ...(process.env.FRONTEND_URL || "").split(","),
-  "http://localhost:5173",
-  "http://127.0.0.1:5173"
-]
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = getAllowedFrontendOrigins();
 
 app.use(
   cors({
     origin: allowedOrigins,
-    credentials: true
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
   })
 );
 app.use(express.json());

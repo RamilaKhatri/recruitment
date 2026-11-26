@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
+import { getFrontendUrl } from "../config/app.js";
 import { prisma } from "../config/database.js";
 import {
   sendPasswordReset,
@@ -410,11 +411,7 @@ export const forgotPassword = async (req, res) => {
         }
       });
 
-      const frontendUrl = (
-        process.env.FRONTEND_URL || "http://localhost:5173"
-      )
-        .trim()
-        .replace(/\/$/, "");
+      const frontendUrl = getFrontendUrl().replace(/\/$/, "");
 
       try {
         await sendPasswordReset({

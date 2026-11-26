@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import api, { getErrorMessage } from "../../utils/api";
+import { getToken } from "../../utils/auth";
 import { useUploadThing } from "../../utils/uploadthing";
 import {
   formatDate,
@@ -44,7 +45,7 @@ function OnboardingDocumentUploader({
 }) {
   const [file, setFile] = useState(null);
   const [message, setMessage] = useState("");
-  const token = localStorage.getItem("token");
+  const token = getToken();
   const photo = isPhotoDocument(documentName);
   const blocked = status === "VERIFIED" || (status === "SUBMITTED" && hasDocument);
 

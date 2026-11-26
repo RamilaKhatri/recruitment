@@ -1,5 +1,6 @@
 import { UTApi } from "uploadthing/server";
 
+import { getFrontendUrl } from "../config/app.js";
 import { prisma } from "../config/database.js";
 
 export const EMPLOYMENT_STATUSES = [
@@ -291,9 +292,7 @@ export const buildEmailDetails = (onboarding, extra = {}) => ({
   employeeCode: onboarding.employee?.employeeCode,
   jobTitle: onboarding.employee?.jobTitle,
   joiningDate: onboarding.employee?.joiningDate,
-  dashboardUrl: `${
-    process.env.FRONTEND_URL || "http://localhost:5173"
-  }/my-onboarding?onboarding=${encodeURIComponent(onboarding.id)}`,
+  dashboardUrl: `${getFrontendUrl()}/my-onboarding?onboarding=${encodeURIComponent(onboarding.id)}`,
   ...extra
 });
 

@@ -42,7 +42,7 @@ const formatMoney = (value, currency = "NPR") => {
 const sendEmail = async ({ to, subject, html }) => {
   try {
     const { data, error } = await resend.emails.send({
-      from: "Recruitment System <onboarding@resend.dev>",
+      from: process.env.EMAIL_FROM || "Recruitment System <onboarding@resend.dev>",
       to: [process.env.RESEND_TEST_EMAIL || to],
       subject,
       html

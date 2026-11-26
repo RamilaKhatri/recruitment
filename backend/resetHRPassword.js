@@ -5,10 +5,12 @@ import { prisma } from "./src/config/database.js";
 
 const resetHRPassword = async () => {
   try {
-    const email = "hr@recruitment.com";
+    const email = process.env.HR_RESET_EMAIL || "hr@recruitment.com";
+    const newPassword = process.env.HR_RESET_PASSWORD;
 
-    // Set your own new password here
-    const newPassword = "HR@Recruitment2026";
+    if (!newPassword) {
+      throw new Error("HR_RESET_PASSWORD is required.");
+    }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
 
@@ -23,7 +25,6 @@ const resetHRPassword = async () => {
     console.log("HR account updated successfully!");
     console.log("Email:", hr.email);
     console.log("Role:", hr.role);
-    console.log("New password:", newPassword);
 
   } catch (error) {
     console.error("Password reset failed:", error);

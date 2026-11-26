@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getToken } from "../utils/auth";
 import { getSavedResumeUrl, saveResumeUrl } from "../utils/resume";
 import { useUploadThing } from "../utils/uploadthing";
 
@@ -7,7 +8,7 @@ function ResumeUpload({ onUploadComplete, heading = "Upload Your Resume" }) {
   const [resumeUrl, setResumeUrl] = useState(getSavedResumeUrl);
   const [message, setMessage] = useState("");
 
-  const token = localStorage.getItem("token");
+  const token = getToken();
 
   const { startUpload, isUploading } = useUploadThing(
     "resumeUploader",

@@ -1,5 +1,7 @@
 import { generateReactHelpers } from "@uploadthing/react";
 
+import { getApiUrl } from "../config/api";
+
 export const { useUploadThing, uploadFiles } = generateReactHelpers({
-  url: "http://localhost:5000/api/uploadthing"
+  url: getApiUrl("api/uploadthing")
 });

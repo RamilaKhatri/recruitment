@@ -1,14 +1,10 @@
 import { useSyncExternalStore } from "react";
 
+import { getApiUrl } from "../config/api";
+
 const TOKEN_KEY = "token";
 const USER_KEY = "user";
 const listeners = new Set();
-
-const API_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
-)
-  .trim()
-  .replace(/\/$/, "");
 
 const notify = () => {
   listeners.forEach((listener) => listener());
@@ -69,7 +65,7 @@ export const clearSession = () => {
 
 export const refreshSession = async () => {
   try {
-    const response = await fetch(`${API_URL}/api/auth/refresh`, {
+    const response = await fetch(getApiUrl("api/auth/refresh"), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" }
@@ -89,7 +85,7 @@ export const refreshSession = async () => {
 
 export const logoutSession = async () => {
   try {
-    await fetch(`${API_URL}/api/auth/logout`, {
+    await fetch(getApiUrl("api/auth/logout"), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" }

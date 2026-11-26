@@ -6,6 +6,10 @@
   "scripts": {
     "start": "tsx src/server.js",
     "dev": "tsx watch src/server.js",
+    "build": "prisma generate --config prisma7.config.ts",
+    "postinstall": "prisma generate --config prisma7.config.ts",
+    "prisma:generate": "prisma generate --config prisma7.config.ts",
+    "migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
     "test": "echo \"No tests configured yet\""
   },
   "keywords": [],
@@ -21,12 +25,12 @@
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "resend": "^6.39.0",
     "tsx": "^4.23.15",
     "uploadthing": "^7.7.4"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14",
-    "prisma": "^7.10.1"
+    "nodemon": "^3.1.14"
   }
 }

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getApiUrl } from "../config/api";
 import {
   clearSession,
   getToken,
@@ -6,11 +7,8 @@ import {
   setSession
 } from "./auth";
 
-const configuredBaseUrl =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
-
 const api = axios.create({
-  baseURL: `${configuredBaseUrl.trim().replace(/\/$/, "")}/api`,
+  baseURL: getApiUrl("api"),
   withCredentials: true,
   headers: {
     "Content-Type": "application/json"
@@ -77,5 +75,7 @@ api.interceptors.response.use(
 
 export const getErrorMessage = (error, fallback = "Something went wrong.") =>
   error?.response?.data?.message || error?.message || fallback;
+
+export { API_BASE_URL, getApiUrl } from "../config/api";
 
 export default api;

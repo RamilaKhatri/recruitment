@@ -6,6 +6,7 @@ import {
   Routes
 } from "react-router-dom";
 
+import { getApiUrl } from "./config/api";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -40,12 +41,6 @@ import {
   useAuth
 } from "./utils/auth";
 
-const API_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
-)
-  .trim()
-  .replace(/\/$/, "");
-
 function App() {
   const { token, isHR } = useAuth();
   const [checkingSession, setCheckingSession] = useState(true);
@@ -56,7 +51,7 @@ function App() {
     const restoreSession = async () => {
       if (token) {
         try {
-          const response = await fetch(`${API_URL}/api/auth/me`, {
+          const response = await fetch(getApiUrl("api/auth/me"), {
             headers: { Authorization: `Bearer ${token}` }
           });
 
