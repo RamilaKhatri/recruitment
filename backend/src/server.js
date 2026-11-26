@@ -10,6 +10,16 @@ import authRoutes from "./routes/authRoutes.js";
 import departmentRoutes from "./routes/departmentRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
 import hrApplicationRoutes from "./routes/hrApplicationRoutes.js";
+import interviewRoutes from "./routes/interviewRoutes.js";
+import interviewerRoutes from "./routes/interviewerRoutes.js";
+import offerRoutes from "./routes/offerRoutes.js";
+import candidateOfferRoutes from "./routes/candidateOfferRoutes.js";
+import candidateInterviewRoutes from "./routes/candidateInterviewRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
+import hrNotificationRoutes from "./routes/hrNotificationRoutes.js";
+import analyticsRoutes from "./routes/analyticsRoutes.js";
+import adminOnboardingRoutes from "./routes/adminOnboardingRoutes.js";
+import candidateOnboardingRoutes from "./routes/candidateOnboardingRoutes.js";
 
 
 import vacancyRoutes, {
@@ -18,7 +28,20 @@ import vacancyRoutes, {
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = [
+  ...(process.env.FRONTEND_URL || "").split(","),
+  "http://localhost:5173",
+  "http://127.0.0.1:5173"
+]
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true
+  })
+);
 app.use(express.json());
 
 // Welcome endpoint
@@ -73,6 +96,22 @@ app.use("/api/admin/vacancies", adminVacancyRouter);
 app.use("/api/applications", applicationRoutes);
 
 app.use("/api/admin/applications", hrApplicationRoutes);
+
+app.use("/api/admin/interviews", interviewRoutes);
+app.use("/api/admin/interviewers", interviewerRoutes);
+
+app.use("/api/admin/offers", offerRoutes);
+app.use("/api/admin/analytics", analyticsRoutes);
+app.use("/api/offers", candidateOfferRoutes);
+app.use("/api/candidate/offers", candidateOfferRoutes);
+app.use("/api/candidate/interviews", candidateInterviewRoutes);
+app.use("/api/interviews/my", candidateInterviewRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/hr/notifications", hrNotificationRoutes);
+app.use("/api/admin/onboarding", adminOnboardingRoutes);
+app.use("/api/hr/onboarding", adminOnboardingRoutes);
+app.use("/api/onboarding", candidateOnboardingRoutes);
+app.use("/api/candidate/onboarding", candidateOnboardingRoutes);
 
 // app.use("/api/hr/applications", hrApplicationRoutes);
 

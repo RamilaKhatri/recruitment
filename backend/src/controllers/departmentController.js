@@ -5,6 +5,8 @@ import { prisma } from "../config/database.js";
 // Public: Get all departments
 export const getDepartments = async (req, res) => {
   try {
+    res.set("Cache-Control", "no-store");
+
     const departments = await prisma.department.findMany({
       orderBy: {
         name: "asc"
@@ -169,8 +171,17 @@ export const deleteDepartment = async (req, res) => {
   try {
     const { id } = req.params;
 
+    if (typeof id !== "string" || !id.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Department ID is required."
+      });
+    }
+
+    const departmentId = id.trim();
+
     const department = await prisma.department.findUnique({
-      where: { id },
+      where: { id: departmentId },
       include: {
         _count: {
           select: {
@@ -197,12 +208,17 @@ export const deleteDepartment = async (req, res) => {
     }
 
     await prisma.department.delete({
-      where: { id }
+      where: { id: departmentId }
     });
 
     return res.status(200).json({
       success: true,
-      message: "Department deleted successfully."
+      message: "Department deleted successfully.",
+      deletedId: departmentId,
+      deletedDepartment: {
+        id: departmentId,
+        name: department.name
+      }
     });
 
   } catch (error) {

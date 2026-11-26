@@ -4,6 +4,12 @@ import { prisma } from "../config/database.js";
 import {
   sendApplicationConfirmation
 } from "../services/emailService.js";
+import {
+  notifyApplicationStatus,
+  notifyApplicationSubmitted,
+  notifyHRApplicationSubmitted,
+  notifyHRApplicationWithdrawn
+} from "../services/notificationService.js";
 
 // Submit a job application
 export const submitApplication = async (req, res) => {
@@ -71,6 +77,11 @@ export const submitApplication = async (req, res) => {
       }
     }
 
+    const candidate = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { name: true, email: true }
+    });
+
     // Create application
     const application = await prisma.application.create({
       data: {
@@ -90,19 +101,27 @@ export const submitApplication = async (req, res) => {
       }
     });
 
-    // Send confirmation email after successful application
-const emailSent = await sendApplicationConfirmation({
-  candidateName: req.user.name || "Candidate",
-  candidateEmail: req.user.email,
-  jobTitle: vacancy.title
-});
+    await notifyApplicationSubmitted(application);
 
-return res.status(201).json({
-  success: true,
-  message: "Job application submitted successfully.",
-  emailSent,
-  application
-});
+    try {
+      await notifyHRApplicationSubmitted(application, candidate, vacancy.title);
+    } catch (error) {
+      console.error("HR application notification error:", error.message);
+    }
+
+    // Send confirmation email after successful application
+    const emailSent = await sendApplicationConfirmation({
+      candidateName: candidate?.name || req.user.name || "Candidate",
+      candidateEmail: candidate?.email || req.user.email,
+      jobTitle: vacancy.title
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Job application submitted successfully.",
+      emailSent,
+      application
+    });
 
   } catch (error) {
     console.error("Submit application error:", error);
@@ -166,7 +185,8 @@ export const withdrawApplication = async (req, res) => {
 
     // Find application
     const application = await prisma.application.findUnique({
-      where: { id }
+      where: { id },
+      include: { jobVacancy: true }
     });
 
     if (!application) {
@@ -198,6 +218,11 @@ export const withdrawApplication = async (req, res) => {
       });
     }
 
+    const candidate = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { name: true }
+    });
+
     // Update application status
     const updatedApplication = await prisma.application.update({
       where: { id },
@@ -205,6 +230,18 @@ export const withdrawApplication = async (req, res) => {
         status: "WITHDRAWN"
       }
     });
+
+    await notifyApplicationStatus(updatedApplication);
+
+    try {
+      await notifyHRApplicationWithdrawn(
+        updatedApplication,
+        candidate,
+        application.jobVacancy?.title
+      );
+    } catch (error) {
+      console.error("HR withdrawal notification error:", error.message);
+    }
 
     return res.status(200).json({
       success: true,

@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { getSavedResumeUrl, saveResumeUrl } from "../utils/resume";
 import { useUploadThing } from "../utils/uploadthing";
 
-function ResumeUpload({ onUploadComplete }) {
+function ResumeUpload({ onUploadComplete, heading = "Upload Your Resume" }) {
   const [file, setFile] = useState(null);
-  const [resumeUrl, setResumeUrl] = useState("");
+  const [resumeUrl, setResumeUrl] = useState(getSavedResumeUrl);
   const [message, setMessage] = useState("");
 
   const token = localStorage.getItem("token");
@@ -19,6 +20,7 @@ function ResumeUpload({ onUploadComplete }) {
 
         if (url) {
           setResumeUrl(url);
+          saveResumeUrl(url);
           setMessage("Resume uploaded successfully!");
 
           if (onUploadComplete) {
@@ -57,9 +59,7 @@ function ResumeUpload({ onUploadComplete }) {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-900">
-        Upload Your Resume
-      </h2>
+      <h2 className="text-lg font-semibold text-slate-900">{heading}</h2>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="block flex-1 space-y-1.5">

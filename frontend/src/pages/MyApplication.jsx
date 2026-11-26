@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const API_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -30,6 +30,7 @@ function MyApplication() {
   const [withdrawSuccess, setWithdrawSuccess] = useState("");
 
   const navigate = useNavigate();
+  const location = useLocation();
   const token = localStorage.getItem("token");
 
   useEffect(() => {
@@ -71,7 +72,7 @@ function MyApplication() {
     };
 
     fetchApplications();
-  }, [token]);
+  }, [token, location.state?.refreshedAt]);
 
   const handleWithdraw = async (application) => {
     const confirmed = window.confirm(

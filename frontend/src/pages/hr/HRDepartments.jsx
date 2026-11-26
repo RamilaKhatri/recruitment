@@ -55,12 +55,20 @@ function HRDepartments() {
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
 
+  const fetchDepartments = useCallback(async (cacheBust = false) => {
+    const response = await api.get(
+      "/departments",
+      cacheBust ? { params: { _t: Date.now() } } : undefined
+    );
+
+    return sortDepartments(response.data.departments || []);
+  }, []);
+
   const loadDepartments = useCallback(async () => {
     setLoading(true);
 
     try {
-      const response = await api.get("/departments");
-      setDepartments(sortDepartments(response.data.departments || []));
+      setDepartments(await fetchDepartments());
       setError("");
     } catch (requestError) {
       setError(
@@ -69,7 +77,7 @@ function HRDepartments() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchDepartments]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -177,6 +185,13 @@ function HRDepartments() {
   };
 
   const handleDelete = async (department) => {
+    const departmentId = department?.id;
+
+    if (!departmentId) {
+      setActionError("Unable to delete department: missing department ID.");
+      return;
+    }
+
     const count = getJobCount(department);
 
     if (count > 0) {
@@ -192,17 +207,41 @@ function HRDepartments() {
 
     if (!confirmed) return;
 
-    setDeletingId(department.id);
+    setDeletingId(departmentId);
     setNotice("");
     setActionError("");
 
     try {
-      await api.delete(`/departments/${department.id}`);
+      const response = await api.delete(
+        `/departments/${encodeURIComponent(departmentId)}`
+      );
+
+      if (response.data?.success === false) {
+        throw new Error(
+          response.data.message || "Unable to delete department."
+        );
+      }
+
+      if (
+        response.data?.deletedId &&
+        response.data.deletedId !== departmentId
+      ) {
+        throw new Error("Delete confirmation did not match this department.");
+      }
 
       setDepartments((current) =>
-        current.filter((item) => item.id !== department.id)
+        sortDepartments(current.filter((item) => item.id !== departmentId))
       );
       setNotice(`"${department.name}" was deleted.`);
+      setError("");
+
+      try {
+        setDepartments(await fetchDepartments(true));
+      } catch (refreshError) {
+        setActionError(
+          `"${department.name}" was deleted, but the latest list could not be refreshed: ${getErrorMessage(refreshError, "Unable to refresh departments.")}`
+        );
+      }
     } catch (requestError) {
       setActionError(
         getErrorMessage(requestError, "Unable to delete department.")

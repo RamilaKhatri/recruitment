@@ -7,19 +7,38 @@ import {
 } from "react-router-dom";
 
 import Login from "./pages/Login";
+import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import Job from "./pages/Jobs";
 import MyApplication from "./pages/MyApplication";
+import CandidateOffers from "./pages/candidate/CandidateOffers";
+import CandidateInterviews from "./pages/candidate/CandidateInterviews";
+import MyOnboarding from "./pages/candidate/MyOnboarding";
+import Notifications from "./pages/candidate/Notifications";
 
+import CandidateLayout from "./components/CandidateLayout";
 import HRLayout from "./components/hr/HRLayout";
 import HRDashboard from "./pages/hr/HRDashboard";
 import HRApplications from "./pages/hr/HRApplications";
 import HRApplicationDetail from "./pages/hr/HRApplicationDetail";
 import HRVacancies from "./pages/hr/HRVacancies";
 import HRDepartments from "./pages/hr/HRDepartments";
+import HRInterviews from "./pages/hr/HRInterviews";
+import HROffers from "./pages/hr/HROffers";
+import HROnboarding from "./pages/hr/HROnboarding";
+import HROnboardingDetail from "./pages/hr/HROnboardingDetail";
+import HRReports from "./pages/hr/HRReports";
+import HRNotifications from "./pages/hr/HRNotifications";
 import VacancyForm from "./pages/hr/VacancyForm";
 
-import { clearSession, setSession, useAuth } from "./utils/auth";
+import {
+  clearSession,
+  refreshSession,
+  setSession,
+  useAuth
+} from "./utils/auth";
 
 const API_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
@@ -29,34 +48,57 @@ const API_URL = (
 
 function App() {
   const { token, isHR } = useAuth();
-  const [checkingSession, setCheckingSession] = useState(Boolean(token));
+  const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
-    if (!token) return;
-
     let cancelled = false;
 
-    fetch(`${API_URL}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          if (!cancelled) clearSession();
-          return;
+    const restoreSession = async () => {
+      if (token) {
+        try {
+          const response = await fetch(`${API_URL}/api/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+
+          if (!response.ok) {
+            const restored = await refreshSession();
+
+            if (!cancelled) {
+              if (restored) setSession(restored.token, restored.user);
+              else clearSession();
+            }
+
+            return;
+          }
+
+          const data = await response.json();
+
+          if (!cancelled && data.user) {
+            setSession(token, data.user);
+          }
+        } catch {
+          const restored = await refreshSession();
+
+          if (!cancelled) {
+            if (restored) setSession(restored.token, restored.user);
+            else clearSession();
+          }
+        } finally {
+          if (!cancelled) setCheckingSession(false);
         }
 
-        const data = await response.json();
+        return;
+      }
 
-        if (!cancelled && data.user) {
-          setSession(token, data.user);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) clearSession();
-      })
-      .finally(() => {
+      const restored = await refreshSession();
+
+      if (!cancelled) {
+        if (restored) setSession(restored.token, restored.user);
         setCheckingSession(false);
-      });
+      }
+    };
+
+    restoreSession();
 
     return () => {
       cancelled = true;
@@ -78,7 +120,11 @@ function App() {
 
   const roleHome = isHR ? "/hr/dashboard" : "/dashboard";
   const candidateOnly = (element) =>
-    token && !isHR ? element : <Navigate to={token ? roleHome : "/login"} replace />;
+    token && !isHR ? (
+      <CandidateLayout>{element}</CandidateLayout>
+    ) : (
+      <Navigate to={token ? roleHome : "/login"} replace />
+    );
 
   return (
     <BrowserRouter>
@@ -91,6 +137,23 @@ function App() {
         />
 
         <Route
+          path="/register"
+          element={
+            token ? <Navigate to={roleHome} replace /> : <Register />
+          }
+        />
+
+        <Route
+          path="/forgot-password"
+          element={token ? <Navigate to={roleHome} replace /> : <ForgotPassword />}
+        />
+
+        <Route
+          path="/reset-password"
+          element={token ? <Navigate to={roleHome} replace /> : <ResetPassword />}
+        />
+
+        <Route
           path="/dashboard"
           element={candidateOnly(<Dashboard />)}
         />
@@ -100,6 +163,31 @@ function App() {
         <Route
           path="/my-applications"
           element={candidateOnly(<MyApplication />)}
+        />
+
+        <Route
+          path="/my-interviews"
+          element={candidateOnly(<CandidateInterviews />)}
+        />
+
+        <Route
+          path="/my-offers"
+          element={candidateOnly(<CandidateOffers />)}
+        />
+
+        <Route
+          path="/my-onboarding"
+          element={candidateOnly(<MyOnboarding />)}
+        />
+
+        <Route
+          path="/notifications"
+          element={candidateOnly(<Notifications />)}
+        />
+
+        <Route
+          path="/candidate/offers"
+          element={candidateOnly(<CandidateOffers />)}
         />
 
         <Route
@@ -121,6 +209,12 @@ function App() {
           <Route path="applications/:id" element={<HRApplicationDetail />} />
           <Route path="vacancies" element={<HRVacancies />} />
           <Route path="departments" element={<HRDepartments />} />
+          <Route path="interviews" element={<HRInterviews />} />
+          <Route path="offers" element={<HROffers />} />
+          <Route path="onboarding" element={<HROnboarding />} />
+          <Route path="onboarding/:id" element={<HROnboardingDetail />} />
+          <Route path="notifications" element={<HRNotifications />} />
+          <Route path="reports" element={<HRReports />} />
           <Route path="vacancies/new" element={<VacancyForm />} />
           <Route path="vacancies/:id/edit" element={<VacancyForm />} />
         </Route>

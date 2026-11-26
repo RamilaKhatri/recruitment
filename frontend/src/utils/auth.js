@@ -4,6 +4,12 @@ const TOKEN_KEY = "token";
 const USER_KEY = "user";
 const listeners = new Set();
 
+const API_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
+)
+  .trim()
+  .replace(/\/$/, "");
+
 const notify = () => {
   listeners.forEach((listener) => listener());
 };
@@ -59,4 +65,38 @@ export const clearSession = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   notify();
+};
+
+export const refreshSession = async () => {
+  try {
+    const response = await fetch(`${API_URL}/api/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success || !data.token || !data.user) {
+      return null;
+    }
+
+    return data;
+  } catch {
+    return null;
+  }
+};
+
+export const logoutSession = async () => {
+  try {
+    await fetch(`${API_URL}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" }
+    });
+  } catch {
+    return;
+  } finally {
+    clearSession();
+  }
 };

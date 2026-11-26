@@ -8,18 +8,26 @@ datasource db {
 }
 
 model User {
-  id           String        @id @default(uuid())
-  name         String
-  email        String        @unique
-  password     String
-  role         UserRole      @default(CANDIDATE)
-  phone        String?
-  portfolioUrl String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  applications Application[]
-  hrNotes      HRNote[]
-  jobsCreated  JobVacancy[]  @relation("JobCreator")
+  id                      String             @id @default(uuid())
+  name                    String
+  email                   String             @unique
+  password                String
+  role                    UserRole           @default(CANDIDATE)
+  phone                   String?
+  portfolioUrl            String?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  applications            Application[]
+  hrNotes                 HRNote[]
+  jobsCreated             JobVacancy[]       @relation("JobCreator")
+  interviewsAsInterviewer Interview[]        @relation("InterviewInterviewer")
+  interviewsCreated       Interview[]        @relation("InterviewCreator")
+  offersCreated           Offer[]            @relation("OfferCreator")
+  offerStatusEvents       OfferStatusEvent[] @relation("OfferStatusEventActor")
+  notifications           Notification[]
+  employees               Employee[]
+  refreshTokens           RefreshToken[]
+  passwordResetTokens     PasswordResetToken[]
 }
 
 model Department {
@@ -27,6 +35,7 @@ model Department {
   name      String       @unique
   createdAt DateTime     @default(now())
   jobs      JobVacancy[]
+  employees Employee[]
 }
 
 model JobVacancy {
@@ -45,6 +54,7 @@ model JobVacancy {
   departmentId     String
   createdById      String
   applications     Application[]
+  offers           Offer[]
   createdBy        User           @relation("JobCreator", fields: [createdById], references: [id])
   department       Department     @relation(fields: [departmentId], references: [id])
 }
@@ -63,6 +73,10 @@ model Application {
   candidate       User              @relation(fields: [candidateId], references: [id])
   jobVacancy      JobVacancy        @relation(fields: [jobVacancyId], references: [id])
   hrNotes         HRNote[]
+  interviews      Interview[]
+  offers          Offer[]
+  notifications   Notification[]
+  employees       Employee[]
 
   @@unique([candidateId, jobVacancyId])
   @@index([status])
@@ -77,6 +91,203 @@ model HRNote {
   authorId      String
   application   Application @relation(fields: [applicationId], references: [id])
   author        User        @relation(fields: [authorId], references: [id])
+}
+
+model Interview {
+  id                 String          @id @default(uuid())
+  title              String
+  round              String
+  type               InterviewType   @default(ONLINE)
+  status             InterviewStatus @default(SCHEDULED)
+  startsAt           DateTime
+  endsAt             DateTime
+  meetingUrl         String?
+  location           String?
+  instructions       String?
+  internalNotes      String?
+  feedback           String?
+  result             String?
+  cancellationReason String?
+  interviewerId      String?
+  interviewerName    String?
+  applicationId      String
+  createdById        String
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  application        Application     @relation(fields: [applicationId], references: [id])
+  interviewer        User?           @relation("InterviewInterviewer", fields: [interviewerId], references: [id])
+  createdBy          User            @relation("InterviewCreator", fields: [createdById], references: [id])
+
+  @@index([status])
+  @@index([startsAt])
+  @@index([applicationId])
+  @@index([interviewerId])
+}
+
+model Offer {
+  id                String             @id @default(uuid())
+  salary            Decimal            @db.Decimal(12, 2)
+  currency          String             @default("NPR")
+  employmentType    EmploymentType
+  jobTitle          String
+  joiningDate       DateTime
+  expiryDate        DateTime
+  benefits          String?
+  offerLetterUrl    String?
+  internalNotes     String?
+  status            OfferStatus        @default(DRAFT)
+  candidateResponse String?
+  sentAt            DateTime?
+  respondedAt       DateTime?
+  acceptedAt        DateTime?
+  rejectedAt        DateTime?
+  withdrawnAt       DateTime?
+  expiredAt         DateTime?
+  sentCount         Int                @default(0)
+  revisionCount     Int                @default(0)
+  applicationId     String
+  jobVacancyId      String
+  createdById       String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  application       Application        @relation(fields: [applicationId], references: [id])
+  jobVacancy        JobVacancy         @relation(fields: [jobVacancyId], references: [id])
+  createdBy         User               @relation("OfferCreator", fields: [createdById], references: [id])
+  statusEvents      OfferStatusEvent[]
+
+  @@index([status])
+  @@index([applicationId, status])
+  @@index([jobVacancyId])
+  @@index([expiryDate])
+}
+
+model OfferStatusEvent {
+  id            String       @id @default(uuid())
+  offerId       String
+  fromStatus    OfferStatus?
+  toStatus      OfferStatus
+  changedById   String?
+  changedByRole String
+  note          String?
+  createdAt     DateTime     @default(now())
+  offer         Offer        @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  changedBy     User?        @relation("OfferStatusEventActor", fields: [changedById], references: [id])
+
+  @@index([offerId])
+}
+
+model Notification {
+  id                  String       @id @default(uuid())
+  userId              String
+  title               String
+  message             String
+  type                String
+  isRead              Boolean      @default(false)
+  relatedApplicationId String?
+  relatedEntityType   String?
+  relatedEntityId     String?
+  eventKey            String       @unique
+  createdAt           DateTime     @default(now())
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  relatedApplication  Application? @relation(fields: [relatedApplicationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, isRead, createdAt])
+  @@index([relatedApplicationId])
+}
+
+model Employee {
+  id               String           @id @default(uuid())
+  userId           String           @unique
+  applicationId    String           @unique
+  employeeCode     String           @unique
+  jobTitle         String
+  departmentId     String
+  joiningDate      DateTime
+  employmentStatus EmploymentStatus @default(PENDING_ONBOARDING)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  user             User             @relation(fields: [userId], references: [id])
+  application      Application      @relation(fields: [applicationId], references: [id])
+  department       Department       @relation(fields: [departmentId], references: [id])
+  onboarding       Onboarding?
+
+  @@index([employmentStatus])
+  @@index([departmentId])
+}
+
+model Onboarding {
+  id          String              @id @default(uuid())
+  employeeId  String              @unique
+  status      OnboardingStatus    @default(INITIATED)
+  startedAt   DateTime            @default(now())
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  employee    Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  documents   OnboardingDocument[]
+  tasks       OnboardingTask[]
+
+  @@index([status])
+}
+
+model OnboardingDocument {
+  id          String         @id @default(uuid())
+  onboardingId String
+  name        String
+  url         String?
+  fileKey     String?
+  fileName    String?
+  status      DocumentStatus @default(PENDING)
+  remarks     String?
+  submittedAt DateTime?
+  verifiedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  onboarding  Onboarding     @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId, status])
+}
+
+model OnboardingTask {
+  id          String     @id @default(uuid())
+  onboardingId String
+  title       String
+  description String?
+  status      TaskStatus @default(PENDING)
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  onboarding  Onboarding @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+
+  @@index([onboardingId, status])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 enum UserRole {
@@ -106,4 +317,53 @@ enum ApplicationStatus {
   SELECTED
   REJECTED
   WITHDRAWN
+}
+
+enum InterviewType {
+  ONLINE
+  IN_PERSON
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  RESCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum OfferStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum EmploymentStatus {
+  PENDING_ONBOARDING
+  ACTIVE
+  ON_HOLD
+  TERMINATED
+}
+
+enum OnboardingStatus {
+  INITIATED
+  DOCUMENTS_PENDING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+}
+
+enum DocumentStatus {
+  PENDING
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
 }

@@ -1,5 +1,6 @@
 
 import { prisma } from "../config/database.js";
+import { notifyApplicationStatus } from "../services/notificationService.js";
 
 const applicationStatuses = [
   "SUBMITTED",
@@ -129,7 +130,14 @@ export const updateApplicationStatus = async (req, res) => {
     }
 
     const application = await prisma.application.findUnique({
-      where: { id }
+      where: { id },
+      include: {
+        jobVacancy: {
+          select: {
+            title: true
+          }
+        }
+      }
     });
 
     if (!application) {
@@ -143,6 +151,11 @@ export const updateApplicationStatus = async (req, res) => {
       where: { id },
       data: { status }
     });
+
+    await notifyApplicationStatus(
+      updatedApplication,
+      application.jobVacancy?.title
+    );
 
     return res.status(200).json({
       success: true,

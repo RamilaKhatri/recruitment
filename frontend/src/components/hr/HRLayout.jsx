@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   NavLink,
@@ -7,17 +7,24 @@ import {
   useNavigate
 } from "react-router-dom";
 
-import { clearSession, useAuth } from "../../utils/auth";
+import api from "../../utils/api";
+import { logoutSession, useAuth } from "../../utils/auth";
 
 const navItems = [
   { to: "/hr/dashboard", label: "Dashboard", end: true },
   { to: "/hr/applications", label: "Manage Applications", end: false },
   { to: "/hr/vacancies", label: "Manage Vacancies", end: false },
+  { to: "/hr/interviews", label: "Interviews", end: false },
+  { to: "/hr/offers", label: "Offers", end: false },
+  { to: "/hr/onboarding", label: "Onboarding", end: false },
+  { to: "/hr/notifications", label: "Notifications", end: true },
+  { to: "/hr/reports", label: "Reports & Analytics", end: true },
   { to: "/hr/departments", label: "Departments", end: false }
 ];
 
 function HRLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -30,10 +37,37 @@ function HRLayout() {
 
   const pageTitle = activeItem?.label || "HR Portal";
 
-  const handleLogout = () => {
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadUnreadCount = async () => {
+      try {
+        const response = await api.get("/hr/notifications/unread-count");
+
+        if (!cancelled) setUnreadCount(response.data.unreadCount || 0);
+      } catch {
+        if (!cancelled) setUnreadCount(0);
+      }
+    };
+
+    queueMicrotask(() => {
+      loadUnreadCount();
+    });
+
+    const timer = setInterval(loadUnreadCount, 60000);
+    window.addEventListener("hr-notifications-changed", loadUnreadCount);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("hr-notifications-changed", loadUnreadCount);
+    };
+  }, []);
+
+  const handleLogout = async () => {
     if (!window.confirm("Are you sure you want to log out?")) return;
 
-    clearSession();
+    await logoutSession();
     navigate("/login", { replace: true });
   };
 
@@ -142,6 +176,37 @@ function HRLayout() {
           </div>
 
           <div className="flex shrink-0 items-center gap-3 border-l border-slate-200 pl-3 sm:pl-4">
+            <NavLink
+              to="/hr/notifications"
+              aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+              className={({ isActive }) =>
+                `relative flex h-10 w-10 items-center justify-center rounded-lg border transition ${
+                  isActive
+                    ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`
+              }
+            >
+              <svg
+                className="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+              </svg>
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </NavLink>
+
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 ring-2 ring-white">
               {(user?.name || "HR")
                 .split(" ")

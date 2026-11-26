@@ -1,13 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import ResumeUpload from "../components/ResumeUpload";
-import { clearSession, useAuth } from "../utils/auth";
+import { logoutSession, useAuth } from "../utils/auth";
 
 function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const handleLogout = () => {
-    clearSession();
+  const handleLogout = async () => {
+    await logoutSession();
     navigate("/login", { replace: true });
   };
 
@@ -46,6 +46,13 @@ function Dashboard() {
               className="inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
             >
               My Applications
+            </button>
+
+            <button
+              onClick={() => navigate("/my-offers")}
+              className="inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-300 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+            >
+              My Offers
             </button>
 
             <button
