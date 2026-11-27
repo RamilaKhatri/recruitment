@@ -1,102 +1,159 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  Activity,
+  ArrowUpRight,
+  BadgeCheck,
+  Briefcase,
+  Building2,
+  CalendarDays,
+  ChevronRight,
+  FileText,
+  RefreshCw,
+  Search,
+  UserCheck
+} from "lucide-react";
 
 import api, { getErrorMessage } from "../../utils/api";
 import {
   APPLICATION_STATUSES,
   formatDate,
+  formatTime,
   getStatusLabel
 } from "../../constants/hr";
 import StateMessage from "../../components/hr/StateMessage";
 import StatusBadge from "../../components/hr/StatusBadge";
+import {
+  HRCard,
+  HRCardHeader,
+  HRPageHeader,
+  HRProgressBar,
+  HRStatCard
+} from "../../components/hr/HRUI";
 
 const secondaryButtonClassName =
-  "inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+  "inline-flex items-center justify-center gap-2 rounded-xl border border-hr-border bg-hr-surface px-4 py-2.5 text-sm font-semibold text-hr-muted-strong shadow-sm transition hover:bg-hr-background focus:outline-none focus-visible:ring-2 focus-visible:ring-hr-secondary disabled:cursor-not-allowed disabled:opacity-60";
 
 const textLinkClassName =
-  "inline-flex items-center rounded text-sm font-semibold text-indigo-600 transition hover:text-indigo-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+  "inline-flex items-center gap-1 rounded text-xs font-semibold text-hr-primary transition hover:text-hr-primary-dark hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-hr-secondary";
 
-const statStyles = {
-  vacancies: {
-    accent: "from-indigo-500 to-blue-500",
-    value: "text-indigo-700"
-  },
-  published: {
-    accent: "from-sky-500 to-cyan-500",
-    value: "text-sky-700"
-  },
-  applications: {
-    accent: "from-violet-500 to-indigo-500",
-    value: "text-violet-700"
-  },
-  pending: {
-    accent: "from-amber-500 to-orange-500",
-    value: "text-amber-700"
-  },
-  shortlisted: {
-    accent: "from-fuchsia-500 to-purple-500",
-    value: "text-fuchsia-700"
-  },
-  hired: {
-    accent: "from-emerald-500 to-teal-500",
-    value: "text-emerald-700"
-  }
-};
+const inputClassName =
+  "w-full rounded-xl border border-hr-border bg-hr-surface py-2.5 pl-9 pr-3 text-sm text-hr-text outline-none transition placeholder:text-hr-muted focus:border-hr-secondary focus:ring-2 focus:ring-hr-surface-muted";
 
-const statusBarColors = {
-  SUBMITTED: "bg-sky-500",
-  UNDER_REVIEW: "bg-indigo-500",
-  SHORTLISTED: "bg-violet-500",
-  INTERVIEW: "bg-amber-500",
-  SELECTED: "bg-emerald-500",
-  REJECTED: "bg-rose-500",
-  WITHDRAWN: "bg-slate-400"
-};
+const selectClassName =
+  "w-full rounded-xl border border-hr-border bg-hr-surface px-3 py-2.5 text-sm text-hr-text outline-none transition focus:border-hr-secondary focus:ring-2 focus:ring-hr-surface-muted";
 
-const quickActions = [
-  {
-    label: "Create New Vacancy",
-    description: "Post a new role",
-    to: "/hr/vacancies/new",
-    accent: "bg-indigo-50 text-indigo-700"
-  },
-  {
-    label: "View All Applications",
-    description: "Review candidate submissions",
-    to: "/hr/applications",
-    accent: "bg-sky-50 text-sky-700"
-  },
-  {
-    label: "Manage Vacancies",
-    description: "Edit and publish roles",
-    to: "/hr/vacancies",
-    accent: "bg-violet-50 text-violet-700"
-  },
-  {
-    label: "Manage Departments",
-    description: "Organize hiring teams",
-    to: "/hr/departments",
-    accent: "bg-emerald-50 text-emerald-700"
-  }
+const pipelineStatuses = [
+  "SUBMITTED",
+  "UNDER_REVIEW",
+  "SHORTLISTED",
+  "INTERVIEW",
+  "SELECTED",
+  "REJECTED"
 ];
+
+const pipelineTones = {
+  SUBMITTED: "primary",
+  UNDER_REVIEW: "secondary",
+  SHORTLISTED: "warning",
+  INTERVIEW: "warning",
+  SELECTED: "success",
+  REJECTED: "danger"
+};
+
+const relativeTime = (value) => {
+  if (!value) return "";
+
+  const timestamp = new Date(value).getTime();
+
+  if (Number.isNaN(timestamp)) return "";
+
+  const difference = Date.now() - timestamp;
+  const minutes = Math.floor(difference / 60000);
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+
+  if (days < 7) return `${days}d ago`;
+
+  return formatDate(value);
+};
+
+const activityTarget = (notification) => {
+  const type = String(notification?.type || "");
+  const id = notification?.relatedEntityId || notification?.relatedApplicationId;
+
+  if (type.includes("ONBOARDING")) {
+    return id ? `/hr/onboarding/${encodeURIComponent(id)}` : "/hr/onboarding";
+  }
+
+  if (type.includes("OFFER")) {
+    return id ? `/hr/offers?offer=${encodeURIComponent(id)}` : "/hr/offers";
+  }
+
+  if (type.includes("APPLICATION")) {
+    return id ? `/hr/applications/${encodeURIComponent(id)}` : "/hr/applications";
+  }
+
+  if (type.includes("CANDIDATE")) return "/hr/applications";
+
+  return "/hr/notifications";
+};
+
+const interviewWindow = (interview) =>
+  `${formatDate(interview.startsAt)} · ${formatTime(interview.startsAt)}`;
 
 function HRDashboard() {
   const [applications, setApplications] = useState([]);
   const [vacancies, setVacancies] = useState([]);
+  const [interviews, setInterviews] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
 
     try {
-      const [applicationsResponse, vacanciesResponse] = await Promise.all([
-        api.get("/admin/applications"),
-        api.get("/admin/vacancies")
-      ]);
+      const [applicationsResult, vacanciesResult, interviewsResult, activityResult] =
+        await Promise.allSettled([
+          api.get("/admin/applications"),
+          api.get("/admin/vacancies"),
+          api.get("/admin/interviews"),
+          api.get("/hr/notifications", {
+            params: { filter: "all", page: 1, limit: 5 }
+          })
+        ]);
 
-      setApplications(applicationsResponse.data.applications || []);
-      setVacancies(vacanciesResponse.data.vacancies || []);
+      if (applicationsResult.status === "rejected") {
+        throw applicationsResult.reason;
+      }
+
+      if (vacanciesResult.status === "rejected") {
+        throw vacanciesResult.reason;
+      }
+
+      setApplications(applicationsResult.value.data.applications || []);
+      setVacancies(vacanciesResult.value.data.vacancies || []);
+      setInterviews(
+        interviewsResult.status === "fulfilled"
+          ? interviewsResult.value.data.interviews || []
+          : []
+      );
+      setActivity(
+        activityResult.status === "fulfilled"
+          ? activityResult.value.data.notifications || []
+          : []
+      );
       setError("");
     } catch (requestError) {
       setError(
@@ -113,6 +170,21 @@ function HRDashboard() {
     });
   }, [loadDashboard]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) setNow(Date.now());
+    });
+
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
   const statusCounts = useMemo(() => {
     const counts = APPLICATION_STATUSES.reduce((result, status) => {
       result[status] = 0;
@@ -128,102 +200,127 @@ function HRDashboard() {
     return counts;
   }, [applications]);
 
-  const totalApplications = applications.length;
-  const publishedVacancies = vacancies.filter(
-    (vacancy) => vacancy.status === "PUBLISHED"
-  ).length;
-  const pendingApplications =
-    statusCounts.SUBMITTED + statusCounts.UNDER_REVIEW;
+  const stats = useMemo(
+    () => [
+      {
+        label: "Open Vacancies",
+        value: vacancies.filter((vacancy) => vacancy.status === "PUBLISHED").length,
+        hint: "Published and accepting applications",
+        icon: Briefcase,
+        tone: "primary"
+      },
+      {
+        label: "Total Applications",
+        value: applications.length,
+        hint: "Candidate submissions received",
+        icon: FileText,
+        tone: "secondary"
+      },
+      {
+        label: "Shortlisted Candidates",
+        value: statusCounts.SHORTLISTED || 0,
+        hint: "Ready for interview stage",
+        icon: UserCheck,
+        tone: "warning"
+      },
+      {
+        label: "Selected Candidates",
+        value: statusCounts.SELECTED || 0,
+        hint: "Marked as selected",
+        icon: BadgeCheck,
+        tone: "success"
+      }
+    ],
+    [applications.length, statusCounts, vacancies]
+  );
 
-  const stats = [
-    {
-      label: "Total Vacancies",
-      value: vacancies.length,
-      hint: "All roles",
-      tone: "vacancies"
-    },
-    {
-      label: "Published Vacancies",
-      value: publishedVacancies,
-      hint: "Open for applicants",
-      tone: "published"
-    },
-    {
-      label: "Total Applications",
-      value: totalApplications,
-      hint: "All candidates",
-      tone: "applications"
-    },
-    {
-      label: "Pending Applications",
-      value: pendingApplications,
-      hint: "Submitted + under review",
-      tone: "pending"
-    },
-    {
-      label: "Shortlisted Candidates",
-      value: statusCounts.SHORTLISTED,
-      hint: "Moved forward",
-      tone: "shortlisted"
-    },
-    {
-      label: "Hired Candidates",
-      value: statusCounts.SELECTED,
-      hint: "Selected status",
-      tone: "hired"
-    }
-  ];
+  const pipeline = useMemo(
+    () =>
+      pipelineStatuses.map((status) => ({
+        status,
+        label: getStatusLabel(status),
+        count: statusCounts[status] || 0
+      })),
+    [statusCounts]
+  );
+  const pipelineMax = Math.max(1, ...pipeline.map((stage) => stage.count));
 
-  const vacancyApplicationCounts = useMemo(() => {
+  const departmentRows = useMemo(() => {
     const grouped = new Map();
 
     applications.forEach((application) => {
-      if (application.jobVacancyId) {
-        grouped.set(
-          application.jobVacancyId,
-          (grouped.get(application.jobVacancyId) || 0) + 1
-        );
-      }
+      const name =
+        application.jobVacancy?.department?.name || "Unassigned department";
+
+      grouped.set(name, (grouped.get(name) || 0) + 1);
     });
 
-    const rows = vacancies.map((vacancy) => ({
-      id: vacancy.id,
-      title: vacancy.title || "Untitled vacancy",
-      department: vacancy.department?.name || "No department",
-      count: grouped.get(vacancy.id) || 0
-    }));
-
-    return rows.sort((first, second) => second.count - first.count);
-  }, [applications, vacancies]);
-
-  const maxVacancyCount = Math.max(
+    return [...grouped.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((first, second) => second.count - first.count);
+  }, [applications]);
+  const departmentMax = Math.max(
     1,
-    ...vacancyApplicationCounts.map((row) => row.count)
+    ...departmentRows.map((department) => department.count)
   );
 
-  const recentApplications = applications.slice(0, 5);
-  const recentVacancies = vacancies.slice(0, 5);
+  const visibleApplications = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return applications.filter((application) => {
+      const matchesSearch =
+        !term ||
+        [
+          application.candidate?.name,
+          application.candidate?.email,
+          application.jobVacancy?.title
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(term));
+      const matchesStatus =
+        !statusFilter || application.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [applications, search, statusFilter]);
+
+  const upcomingInterviews = useMemo(() => {
+    const threshold = now ?? 0;
+
+    return interviews
+      .filter(
+        (interview) =>
+          ["SCHEDULED", "RESCHEDULED"].includes(interview.status) &&
+          new Date(interview.startsAt).getTime() >= threshold
+      )
+      .sort(
+        (first, second) =>
+          new Date(first.startsAt).getTime() - new Date(second.startsAt).getTime()
+      )
+      .slice(0, 4);
+  }, [interviews, now]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">
-            HR overview
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Live recruitment activity across applications and vacancies.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={secondaryButtonClassName}
-          onClick={loadDashboard}
-          disabled={loading}
-        >
-          {loading ? "Refreshing..." : "Refresh data"}
-        </button>
-      </div>
+      <HRPageHeader
+        eyebrow="HR Workspace"
+        title="Recruitment Overview"
+        description="Track your recruitment activities, candidates and hiring progress."
+        actions={
+          <button
+            type="button"
+            className={secondaryButtonClassName}
+            onClick={loadDashboard}
+            disabled={loading}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {loading ? "Refreshing..." : "Refresh"}
+          </button>
+        }
+      />
 
       {loading && (
         <StateMessage
@@ -253,134 +350,176 @@ function HRDashboard() {
       {!loading && !error && (
         <>
           <section
-            className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6"
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
             aria-label="Recruitment statistics"
           >
-            {stats.map((stat) => {
-              const tone = statStyles[stat.tone] || statStyles.vacancies;
+            {stats.map((stat) => (
+              <HRStatCard key={stat.label} {...stat} />
+            ))}
+          </section>
 
-              return (
-                <article
-                  className="relative overflow-hidden rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200"
-                  key={stat.label}
-                >
-                  <span
-                    className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${tone.accent}`}
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.65fr)]">
+            <HRCard>
+              <HRCardHeader
+                title="Recruitment pipeline"
+                description="Candidate distribution across hiring stages."
+                icon={Activity}
+                action={
+                  <Link className={textLinkClassName} to="/hr/applications">
+                    View applications
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                }
+              />
+              <div className="grid gap-5 p-5 sm:grid-cols-2">
+                {pipeline.map((stage) => (
+                  <div className="space-y-2" key={stage.status}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-hr-muted-strong">
+                        {stage.label}
+                      </span>
+                      <span className="text-sm font-semibold text-hr-text">
+                        {stage.count}
+                      </span>
+                    </div>
+                    <HRProgressBar
+                      value={stage.count}
+                      max={pipelineMax}
+                      tone={pipelineTones[stage.status]}
+                    />
+                  </div>
+                ))}
+              </div>
+            </HRCard>
+
+            <HRCard>
+              <HRCardHeader
+                title="Department overview"
+                description="Applications grouped by vacancy department."
+                icon={Building2}
+                action={
+                  <Link className={textLinkClassName} to="/hr/departments">
+                    Manage
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                }
+              />
+              {departmentRows.length === 0 ? (
+                <div className="p-5">
+                  <StateMessage
+                    title="No department data yet"
+                    message="Applications with a department will appear here."
+                  />
+                </div>
+              ) : (
+                <div className="max-h-80 space-y-4 overflow-y-auto p-5">
+                  {departmentRows.map((department) => (
+                    <div className="space-y-2" key={department.name}>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="truncate text-sm font-medium text-hr-text-soft">
+                          {department.name}
+                        </span>
+                        <span className="shrink-0 text-xs font-semibold text-hr-text">
+                          {department.count}
+                        </span>
+                      </div>
+                      <HRProgressBar
+                        value={department.count}
+                        max={departmentMax}
+                        tone="secondary"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </HRCard>
+          </div>
+
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+            <HRCard>
+              <HRCardHeader
+                title="Recent applications"
+                description="Search and review the latest candidate submissions."
+                icon={FileText}
+                action={
+                  <Link className={textLinkClassName} to="/hr/applications">
+                    View all
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                }
+              />
+              <div className="grid gap-3 border-b border-hr-border p-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-hr-muted"
                     aria-hidden="true"
                   />
-                  <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    {stat.label}
-                  </span>
-                  <strong
-                    className={`mt-3 block text-2xl font-semibold sm:text-3xl ${tone.value}`}
-                  >
-                    {stat.value}
-                  </strong>
-                  <span className="mt-1 block text-xs text-slate-400">
-                    {stat.hint}
-                  </span>
-                </article>
-              );
-            })}
-          </section>
-
-          <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">
-                Quick actions
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Jump into the most common HR tasks.
-              </p>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {quickActions.map((action) => (
-                <Link
-                  className="group flex items-center gap-3 rounded-lg border border-slate-200 p-4 transition hover:border-indigo-200 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-                  key={action.to}
-                  to={action.to}
-                >
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${action.accent}`}
-                  >
-                    {action.label.charAt(0)}
-                  </span>
-                  <span className="min-w-0">
-                    <strong className="block truncate text-sm font-semibold text-slate-900">
-                      {action.label}
-                    </strong>
-                    <span className="mt-0.5 block truncate text-xs text-slate-500">
-                      {action.description}
-                    </span>
-                  </span>
-                  <span
-                    className="ml-auto text-indigo-500 transition group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  >
-                    →
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          <div className="grid gap-6 xl:grid-cols-2">
-            <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-              <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-slate-900">
-                    Recent applications
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Latest candidate submissions.
-                  </p>
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search candidate or vacancy"
+                    aria-label="Search recent applications"
+                    className={inputClassName}
+                  />
                 </div>
-                <Link className={textLinkClassName} to="/hr/applications">
-                  View all
-                </Link>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  aria-label="Filter applications by status"
+                  className={selectClassName}
+                >
+                  <option value="">All statuses</option>
+                  {APPLICATION_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {getStatusLabel(status)}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              {recentApplications.length === 0 ? (
-                <StateMessage
-                  title="No applications yet"
-                  message="Candidate submissions will appear here."
-                />
+              {visibleApplications.length === 0 ? (
+                <div className="p-5">
+                  <StateMessage
+                    title="No matching applications"
+                    message="Try a different search term or status filter."
+                  />
+                </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[40rem] divide-y divide-slate-200 text-left text-sm">
-                    <thead className="bg-slate-50">
+                  <table className="w-full min-w-[42rem] divide-y divide-hr-border text-left text-sm">
+                    <thead className="bg-hr-background">
                       <tr>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Candidate
-                        </th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Job title
-                        </th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Applied date
-                        </th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Status
-                        </th>
-                        <th
-                          className="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500"
-                          aria-label="Actions"
-                        />
+                        {["Candidate", "Vacancy", "Applied", "Status", ""].map(
+                          (heading, index) => (
+                            <th
+                              key={heading || index}
+                              className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-hr-muted"
+                            >
+                              {heading}
+                            </th>
+                          )
+                        )}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {recentApplications.map((application) => (
+                    <tbody className="divide-y divide-hr-border">
+                      {visibleApplications.slice(0, 8).map((application) => (
                         <tr
-                          className="transition-colors hover:bg-slate-50/70"
+                          className="transition hover:bg-hr-background/70"
                           key={application.id}
                         >
-                          <td className="px-5 py-4 font-semibold text-slate-900">
-                            {application.candidate?.name || "N/A"}
+                          <td className="px-5 py-4">
+                            <strong className="block font-semibold text-hr-text">
+                              {application.candidate?.name || "N/A"}
+                            </strong>
+                            <span className="mt-0.5 block text-xs text-hr-muted">
+                              {application.candidate?.email || "No email"}
+                            </span>
                           </td>
-                          <td className="px-5 py-4 text-slate-700">
+                          <td className="px-5 py-4 text-hr-text-soft">
                             {application.jobVacancy?.title || "N/A"}
                           </td>
-                          <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                          <td className="whitespace-nowrap px-5 py-4 text-hr-muted-strong">
                             {formatDate(application.submittedAt)}
                           </td>
                           <td className="px-5 py-4">
@@ -391,7 +530,11 @@ function HRDashboard() {
                               className={textLinkClassName}
                               to={`/hr/applications/${application.id}`}
                             >
-                              View
+                              Details
+                              <ChevronRight
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
                             </Link>
                           </td>
                         </tr>
@@ -400,163 +543,97 @@ function HRDashboard() {
                   </table>
                 </div>
               )}
-            </section>
+            </HRCard>
 
-            <section className="rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-              <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-slate-900">
-                    Recent vacancies
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Newest roles created by HR.
-                  </p>
-                </div>
-                <Link className={textLinkClassName} to="/hr/vacancies">
-                  Manage
-                </Link>
-              </div>
-
-              {recentVacancies.length === 0 ? (
-                <StateMessage
-                  title="No vacancies yet"
-                  message="Create a vacancy to start hiring."
+            <div className="space-y-6">
+              <HRCard>
+                <HRCardHeader
+                  title="Upcoming interviews"
+                  description="Scheduled and rescheduled sessions."
+                  icon={CalendarDays}
+                  action={
+                    <Link className={textLinkClassName} to="/hr/interviews">
+                      Manage
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  }
                 />
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[40rem] divide-y divide-slate-200 text-left text-sm">
-                    <thead className="bg-slate-50">
-                      <tr>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Job title
-                        </th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Department
-                        </th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Location
-                        </th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {recentVacancies.map((vacancy) => (
-                        <tr
-                          className="transition-colors hover:bg-slate-50/70"
-                          key={vacancy.id}
-                        >
-                          <td className="px-5 py-4 font-semibold text-slate-900">
-                            {vacancy.title}
-                          </td>
-                          <td className="px-5 py-4 text-slate-600">
-                            {vacancy.department?.name || "N/A"}
-                          </td>
-                          <td className="px-5 py-4 text-slate-600">
-                            {vacancy.location || "N/A"}
-                          </td>
-                          <td className="px-5 py-4">
-                            <StatusBadge status={vacancy.status} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </div>
-
-          <section className="grid gap-6 xl:grid-cols-2">
-            <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <h3 className="text-base font-semibold text-slate-900">
-                Applications by status
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Distribution of all {totalApplications} applications.
-              </p>
-
-              {totalApplications === 0 ? (
-                <div className="mt-4">
-                  <StateMessage
-                    title="No applications to chart"
-                    message="Status breakdown will appear once candidates apply."
-                  />
-                </div>
-              ) : (
-                <div className="mt-5 space-y-4">
-                  {APPLICATION_STATUSES.map((status) => {
-                    const count = statusCounts[status] || 0;
-                    const percentage = (count / totalApplications) * 100;
-
-                    return (
-                      <div className="flex items-center gap-3" key={status}>
-                        <span className="w-32 shrink-0 text-xs font-medium text-slate-600 sm:w-36 sm:text-sm">
-                          {getStatusLabel(status)}
-                        </span>
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={`h-full rounded-full ${
-                              statusBarColors[status] || "bg-slate-400"
-                            }`}
-                            style={{ width: `${percentage}%` }}
-                          />
+                {upcomingInterviews.length === 0 ? (
+                  <div className="p-5">
+                    <StateMessage
+                      title="No upcoming interviews"
+                      message="Scheduled interviews will appear here."
+                    />
+                  </div>
+                ) : (
+                  <div className="divide-y divide-hr-border">
+                    {upcomingInterviews.map((interview) => (
+                      <div className="px-5 py-4" key={interview.id}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-hr-text">
+                              {interview.title || "Interview"}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs text-hr-muted">
+                              {interview.application?.candidate?.name || "Candidate"}
+                            </p>
+                          </div>
+                          <StatusBadge status={interview.status} />
                         </div>
-                        <span className="w-10 shrink-0 text-right text-sm font-semibold text-slate-700">
-                          {count}
-                        </span>
+                        <p className="mt-2 text-xs text-hr-muted-strong">
+                          {interviewWindow(interview)}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                    ))}
+                  </div>
+                )}
+              </HRCard>
 
-            <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <h3 className="text-base font-semibold text-slate-900">
-                Applications per vacancy
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Application volume by role.
-              </p>
-
-              {vacancyApplicationCounts.length === 0 ? (
-                <div className="mt-4">
-                  <StateMessage
-                    title="No vacancies to chart"
-                    message="Create a vacancy to see application volume."
-                  />
-                </div>
-              ) : (
-                <div className="mt-5 max-h-80 space-y-4 overflow-y-auto pr-1">
-                  {vacancyApplicationCounts.map((row) => (
-                    <div className="space-y-2" key={row.id}>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="truncate text-sm font-medium text-slate-700">
-                          {row.title}
-                        </span>
-                        <span className="shrink-0 text-sm font-semibold text-slate-900">
-                          {row.count}
-                        </span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500"
-                          style={{
-                            width: `${(row.count / maxVacancyCount) * 100}%`
-                          }}
-                        />
-                      </div>
-                      <span className="block text-xs text-slate-400">
-                        {row.department}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <HRCard>
+                <HRCardHeader
+                  title="Recent activity"
+                  description="Latest HR notifications from the system."
+                  icon={Activity}
+                  action={
+                    <Link className={textLinkClassName} to="/hr/notifications">
+                      All
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  }
+                />
+                {activity.length === 0 ? (
+                  <div className="p-5">
+                    <StateMessage
+                      title="No recent activity"
+                      message="New recruitment notifications will appear here."
+                    />
+                  </div>
+                ) : (
+                  <div className="divide-y divide-hr-border">
+                    {activity.map((notification) => (
+                      <Link
+                        className="block px-5 py-4 transition hover:bg-hr-background/70"
+                        key={notification.id}
+                        to={activityTarget(notification)}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="line-clamp-2 text-sm font-medium text-hr-text">
+                            {notification.title}
+                          </p>
+                          <span className="shrink-0 text-[11px] text-hr-muted">
+                            {relativeTime(notification.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-hr-muted">
+                          {notification.message}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </HRCard>
             </div>
-          </section>
+          </div>
         </>
       )}
     </div>

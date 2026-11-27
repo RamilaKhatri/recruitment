@@ -1,23 +1,39 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Mail } from "lucide-react";
 
 import { getApiUrl } from "../config/api";
-
-const inputClassName =
-  "block w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100";
-
-const primaryButtonClassName =
-  "inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-indigo-300";
+import {
+  AuthAlert,
+  AuthBackLink,
+  AuthCard,
+  AuthHeader,
+  AuthLayout,
+  SubmitButton,
+  TextField
+} from "../components/auth/AuthUI";
+import { getApiErrorMessage, isValidEmail } from "../utils/authValidation";
 
 function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [fieldError, setFieldError] = useState("");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
+    if (!email.trim()) {
+      setFieldError("Email address is required.");
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setFieldError("Enter a valid email address.");
+      return;
+    }
+
+    setFieldError("");
     setMessage("");
     setError("");
     setLoading(true);
@@ -26,18 +42,17 @@ function ForgotPassword() {
       const response = await fetch(getApiUrl("api/auth/forgot-password"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email: email.trim() })
       });
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        setError(data.message || "Unable to request a password reset.");
+        setError(getApiErrorMessage(data, "Unable to request a password reset. Please try again."));
         return;
       }
 
       setMessage(data.message);
-    } catch (requestError) {
-      console.error("Forgot password error:", requestError);
+    } catch {
       setError("Unable to connect to the server. Please try again.");
     } finally {
       setLoading(false);
@@ -45,66 +60,53 @@ function ForgotPassword() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 sm:px-6">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8"
-      >
-        <div className="space-y-2 text-center">
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Forgot password
-          </h1>
-          <p className="text-sm text-slate-500">
-            Enter your email and we&apos;ll send reset instructions.
-          </p>
+    <AuthLayout
+      eyebrow="Account Recovery"
+      heading="Secure access. Simple recovery."
+      description="Reset your RMS password through a secure link sent to your registered email address."
+    >
+      <AuthCard>
+        <AuthHeader
+          eyebrow="Password recovery"
+          title="Forgot password"
+          description="Enter your email and we'll send reset instructions."
+        />
+
+        <div className="mt-6 space-y-3">
+          {message && <AuthAlert tone="success">{message}</AuthAlert>}
+          {error && <AuthAlert tone="error">{error}</AuthAlert>}
         </div>
 
-        {message && (
-          <div
-            role="status"
-            className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 ring-1 ring-emerald-200"
-          >
-            {message}
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200"
-          >
-            {error}
-          </div>
-        )}
-
-        <label className="block space-y-1.5">
-          <span className="block text-sm font-medium text-slate-700">
-            Email address
-          </span>
-          <input
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
+          <TextField
+            label="Email Address"
+            name="email"
             type="email"
+            icon={Mail}
+            placeholder="Enter your email address"
             value={email}
             autoComplete="email"
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setFieldError("");
+              setError("");
+              setMessage("");
+            }}
+            error={fieldError}
             required
-            className={inputClassName}
+            disabled={loading}
           />
-        </label>
 
-        <button type="submit" disabled={loading} className={primaryButtonClassName}>
-          {loading ? "Sending..." : "Send reset link"}
-        </button>
+          <SubmitButton loading={loading} loadingLabel="Sending...">
+            Send Reset Link
+          </SubmitButton>
 
-        <p className="text-center text-sm text-slate-600">
-          <Link
-            to="/login"
-            className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
-          >
-            Back to login
-          </Link>
-        </p>
-      </form>
-    </main>
+          <div className="text-center">
+            <AuthBackLink to="/login">Back to login</AuthBackLink>
+          </div>
+        </form>
+      </AuthCard>
+    </AuthLayout>
   );
 }
 

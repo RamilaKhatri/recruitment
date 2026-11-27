@@ -2,24 +2,16 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { getApiUrl } from "../config/api";
-
-const inputClassName =
-  "block w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100";
-
-const primaryButtonClassName =
-  "inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-indigo-300";
-
-const validatePassword = (password) => {
-  if (password.length < 8) return "Password must be at least 8 characters.";
-  if (!/[A-Z]/.test(password)) return "Password must include an uppercase letter.";
-  if (!/[a-z]/.test(password)) return "Password must include a lowercase letter.";
-  if (!/\d/.test(password)) return "Password must include a number.";
-  if (!/[^A-Za-z0-9]/.test(password)) {
-    return "Password must include a special character.";
-  }
-
-  return null;
-};
+import {
+  AuthAlert,
+  AuthCard,
+  AuthHeader,
+  AuthLayout,
+  PasswordField,
+  PasswordRules,
+  SubmitButton
+} from "../components/auth/AuthUI";
+import { getApiErrorMessage, getPasswordError } from "../utils/authValidation";
 
 function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -29,21 +21,30 @@ function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    const passwordError = validatePassword(password);
+    const nextErrors = {};
+    const passwordError = getPasswordError(password);
 
     if (passwordError) {
-      setError(passwordError);
-      return;
+      nextErrors.password = passwordError;
     }
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Please confirm your new password.";
+    } else if (password !== confirmPassword) {
+      nextErrors.confirmPassword = "Passwords do not match.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      setError("");
       return;
     }
 
@@ -52,6 +53,7 @@ function ResetPassword() {
       return;
     }
 
+    setErrors({});
     setError("");
     setLoading(true);
 
@@ -64,7 +66,7 @@ function ResetPassword() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        setError(data.message || "Unable to reset your password.");
+        setError(getApiErrorMessage(data, "Unable to reset your password. Please try again."));
         return;
       }
 
@@ -72,8 +74,7 @@ function ResetPassword() {
         replace: true,
         state: { success: "Password reset successfully. Please log in." }
       });
-    } catch (requestError) {
-      console.error("Reset password error:", requestError);
+    } catch {
       setError("Unable to connect to the server. Please try again.");
     } finally {
       setLoading(false);
@@ -81,82 +82,85 @@ function ResetPassword() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 sm:px-6">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8"
-      >
-        <div className="space-y-2 text-center">
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Set a new password
-          </h1>
-          <p className="text-sm text-slate-500">
-            Choose a strong password you haven&apos;t used before.
-          </p>
+    <AuthLayout
+      eyebrow="Password Recovery"
+      heading="Get back to your workspace."
+      description="Choose a strong new password and continue securely to your RMS portal."
+    >
+      <AuthCard>
+        <AuthHeader
+          eyebrow="Reset password"
+          title="Set a new password"
+          description="Choose a strong password you haven't used before."
+        />
+
+        <div className="mt-6 space-y-3">
+          {error && <AuthAlert tone="error">{error}</AuthAlert>}
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200"
-          >
-            {error}
-          </div>
-        )}
-
-        <label className="block space-y-1.5">
-          <span className="block text-sm font-medium text-slate-700">
-            New password
-          </span>
-          <span className="relative block">
-            <input
-              type={showPassword ? "text" : "password"}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
+          <div className="space-y-4">
+            <PasswordField
+              label="New Password"
+              name="new-password"
+              placeholder="Enter your new password"
               value={password}
+              show={showPassword}
+              onToggle={() => setShowPassword((current) => !current)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setErrors((current) => ({ ...current, password: "" }));
+                setError("");
+              }}
+              error={errors.password}
               autoComplete="new-password"
-              onChange={(event) => setPassword(event.target.value)}
               required
-              className={`${inputClassName} pr-20`}
+              disabled={loading}
             />
-            <button
-              type="button"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((current) => !current)}
-              className="absolute inset-y-0 right-0 flex w-20 items-center justify-center rounded-r-lg text-xs font-semibold text-slate-500 transition hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+
+            <PasswordField
+              label="Confirm New Password"
+              name="confirm-new-password"
+              placeholder="Re-enter your new password"
+              value={confirmPassword}
+              show={showConfirmPassword}
+              onToggle={() => setShowConfirmPassword((current) => !current)}
+              onChange={(event) => {
+                setConfirmPassword(event.target.value);
+                setErrors((current) => ({ ...current, confirmPassword: "" }));
+                setError("");
+              }}
+              error={errors.confirmPassword}
+              autoComplete="new-password"
+              required
+              disabled={loading}
+            />
+          </div>
+
+          <div className="rounded-xl border border-[#E5EAE7] bg-[#F5F7F8] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#829087]">
+              Password requirements
+            </p>
+            <div className="mt-3">
+              <PasswordRules password={password} />
+            </div>
+          </div>
+
+          <SubmitButton loading={loading} loadingLabel="Updating...">
+            Reset Password
+          </SubmitButton>
+
+          <p className="text-center text-sm text-[#829087]">
+            <Link
+              to="/login"
+              className="font-semibold text-[#205C46] transition hover:text-[#173F31] hover:underline"
             >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </span>
-        </label>
-
-        <label className="block space-y-1.5">
-          <span className="block text-sm font-medium text-slate-700">
-            Confirm new password
-          </span>
-          <input
-            type={showPassword ? "text" : "password"}
-            value={confirmPassword}
-            autoComplete="new-password"
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            required
-            className={inputClassName}
-          />
-        </label>
-
-        <button type="submit" disabled={loading} className={primaryButtonClassName}>
-          {loading ? "Updating..." : "Reset password"}
-        </button>
-
-        <p className="text-center text-sm text-slate-600">
-          <Link
-            to="/login"
-            className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
-          >
-            Back to login
-          </Link>
-        </p>
-      </form>
-    </main>
+              Back to login
+            </Link>
+          </p>
+        </form>
+      </AuthCard>
+    </AuthLayout>
   );
 }
 

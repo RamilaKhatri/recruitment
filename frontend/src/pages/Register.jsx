@@ -1,25 +1,24 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { Mail, Phone, UserRound } from "lucide-react";
 
 import { getApiUrl } from "../config/api";
-
-const inputClassName =
-  "block w-full rounded-lg border-0 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm ring-1 ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100";
-
-const primaryButtonClassName =
-  "inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-indigo-300";
-
-const passwordRules = (password) => {
-  const rules = [
-    { label: "At least 8 characters", valid: password.length >= 8 },
-    { label: "One uppercase letter", valid: /[A-Z]/.test(password) },
-    { label: "One lowercase letter", valid: /[a-z]/.test(password) },
-    { label: "One number", valid: /\d/.test(password) },
-    { label: "One special character", valid: /[^A-Za-z0-9]/.test(password) }
-  ];
-
-  return rules;
-};
+import {
+  AuthAlert,
+  AuthCard,
+  AuthFooterLink,
+  AuthHeader,
+  AuthLayout,
+  PasswordField,
+  PasswordRules,
+  SubmitButton,
+  TextField
+} from "../components/auth/AuthUI";
+import {
+  getApiErrorMessage,
+  getPasswordError,
+  isValidEmail
+} from "../utils/authValidation";
 
 function Register() {
   const [form, setForm] = useState({
@@ -33,42 +32,55 @@ function Register() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
 
   const navigate = useNavigate();
 
-  const updateField = (field) => (event) =>
+  const updateField = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
+    setErrors((current) => ({ ...current, [field]: "" }));
+    setError("");
+  };
 
   const validate = () => {
-    if (!form.name.trim()) return "Full name is required.";
+    const nextErrors = {};
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      return "Enter a valid email address.";
+    if (!form.name.trim()) {
+      nextErrors.name = "Full name is required.";
     }
 
-    const failedRule = passwordRules(form.password).find(
-      (rule) => !rule.valid
-    );
-
-    if (failedRule) return `Password must include ${failedRule.label.toLowerCase()}.`;
-
-    if (form.password !== form.confirmPassword) {
-      return "Passwords do not match.";
+    if (!form.email.trim()) {
+      nextErrors.email = "Email address is required.";
+    } else if (!isValidEmail(form.email)) {
+      nextErrors.email = "Enter a valid email address.";
     }
 
-    return null;
+    const passwordError = getPasswordError(form.password);
+
+    if (passwordError) {
+      nextErrors.password = passwordError;
+    }
+
+    if (!form.confirmPassword) {
+      nextErrors.confirmPassword = "Please confirm your password.";
+    } else if (form.password !== form.confirmPassword) {
+      nextErrors.confirmPassword = "Passwords do not match.";
+    }
+
+    return nextErrors;
   };
 
   const handleRegister = async (event) => {
     event.preventDefault();
 
-    const validationError = validate();
+    const validationErrors = validate();
 
-    if (validationError) {
-      setError(validationError);
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
       return;
     }
 
+    setErrors({});
     setError("");
     setLoading(true);
 
@@ -88,7 +100,7 @@ function Register() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        setError(data.message || "Unable to create your account.");
+        setError(getApiErrorMessage(data, "Unable to create your account. Please try again."));
         return;
       }
 
@@ -98,161 +110,133 @@ function Register() {
           success: "Account created successfully. Please log in."
         }
       });
-    } catch (requestError) {
-      console.error("Registration error:", requestError);
+    } catch {
       setError("Unable to connect to the server. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const passwordField = (field, label, show, toggleShow) => (
-    <label className="block space-y-1.5">
-      <span className="block text-sm font-medium text-slate-700">{label}</span>
-      <span className="relative block">
-        <input
-          type={show ? "text" : "password"}
-          placeholder="At least 8 characters"
-          value={form[field]}
-          autoComplete={field === "password" ? "new-password" : "new-password"}
-          onChange={updateField(field)}
-          required
-          className={`${inputClassName} pr-11`}
-        />
-        <button
-          type="button"
-          aria-label={show ? `Hide ${label}` : `Show ${label}`}
-          aria-pressed={show}
-          onClick={toggleShow}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-        >
-          {show ? "Hide" : "Show"}
-        </button>
-      </span>
-    </label>
-  );
-
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-white to-indigo-50 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="w-full max-w-xl">
-        <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold tracking-wide text-white shadow-sm">
-            RMS
+    <AuthLayout
+      eyebrow="Candidate Registration"
+      heading="Start your career journey."
+      description="Create your candidate account to explore roles, submit applications, and track your progress in one secure workspace."
+      footerNote="Candidate-only registration with role-based access from day one."
+      contentClassName="max-w-xl xl:max-w-2xl"
+    >
+      <AuthCard>
+        <AuthHeader
+          eyebrow="Candidate account"
+          title="Create your account"
+          description="Join RMS and discover opportunities that match your skills."
+        />
+
+        {error && (
+          <div className="mt-6">
+            <AuthAlert tone="error">{error}</AuthAlert>
           </div>
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">
-            Candidate Registration
-          </p>
-        </div>
+        )}
 
-        <form
-          onSubmit={handleRegister}
-          className="space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8"
-        >
-          <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-semibold text-slate-900 sm:text-3xl">
-              Create your account
-            </h1>
-            <p className="text-sm text-slate-500">
-              Apply for jobs and track your recruitment progress.
-            </p>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200"
-            >
-              {error}
-            </div>
-          )}
-
+        <form onSubmit={handleRegister} className="mt-6 space-y-5" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1.5 sm:col-span-2">
-              <span className="block text-sm font-medium text-slate-700">
-                Full Name
-              </span>
-              <input
+            <div className="sm:col-span-2">
+              <TextField
+                label="Full Name"
+                name="name"
                 type="text"
-                placeholder="Your full name"
+                icon={UserRound}
+                placeholder="Enter your full name"
                 value={form.name}
                 autoComplete="name"
                 onChange={updateField("name")}
+                error={errors.name}
                 required
-                className={inputClassName}
+                disabled={loading}
               />
-            </label>
+            </div>
 
-            <label className="block space-y-1.5 sm:col-span-2">
-              <span className="block text-sm font-medium text-slate-700">
-                Email Address
-              </span>
-              <input
+            <div className="sm:col-span-2">
+              <TextField
+                label="Email Address"
+                name="email"
                 type="email"
-                placeholder="you@example.com"
+                icon={Mail}
+                placeholder="Enter your email address"
                 value={form.email}
                 autoComplete="email"
                 onChange={updateField("email")}
+                error={errors.email}
                 required
-                className={inputClassName}
+                disabled={loading}
               />
-            </label>
+            </div>
 
-            <label className="block space-y-1.5 sm:col-span-2">
-              <span className="block text-sm font-medium text-slate-700">
-                Phone Number <span className="text-slate-400">(optional)</span>
-              </span>
-              <input
+            <div className="sm:col-span-2">
+              <TextField
+                label="Phone Number"
+                name="phone"
                 type="tel"
-                placeholder="Your phone number"
+                icon={Phone}
+                placeholder="Enter your phone number (optional)"
                 value={form.phone}
                 autoComplete="tel"
                 onChange={updateField("phone")}
-                className={inputClassName}
+                error={errors.phone}
+                disabled={loading}
               />
-            </label>
+            </div>
 
-            {passwordField(
-              "password",
-              "Password",
-              showPassword,
-              () => setShowPassword((current) => !current)
-            )}
+            <PasswordField
+              label="Password"
+              name="password"
+              placeholder="Create a strong password"
+              value={form.password}
+              show={showPassword}
+              onToggle={() => setShowPassword((current) => !current)}
+              onChange={updateField("password")}
+              error={errors.password}
+              autoComplete="new-password"
+              required
+              disabled={loading}
+            />
 
-            {passwordField(
-              "confirmPassword",
-              "Confirm Password",
-              showConfirmPassword,
-              () => setShowConfirmPassword((current) => !current)
-            )}
+            <PasswordField
+              label="Confirm Password"
+              name="confirmPassword"
+              placeholder="Re-enter your password"
+              value={form.confirmPassword}
+              show={showConfirmPassword}
+              onToggle={() => setShowConfirmPassword((current) => !current)}
+              onChange={updateField("confirmPassword")}
+              error={errors.confirmPassword}
+              autoComplete="new-password"
+              required
+              disabled={loading}
+            />
           </div>
 
-          <ul className="grid gap-1 text-xs text-slate-500 sm:grid-cols-2">
-            {passwordRules(form.password).map((rule) => (
-              <li
-                key={rule.label}
-                className={rule.valid ? "text-emerald-600" : "text-slate-500"}
-              >
-                {rule.valid ? "✓" : "•"} {rule.label}
-              </li>
-            ))}
-          </ul>
+          <div className="rounded-xl border border-[#E5EAE7] bg-[#F5F7F8] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#829087]">
+              Password requirements
+            </p>
+            <div className="mt-3">
+              <PasswordRules password={form.password} />
+            </div>
+          </div>
 
-          <button type="submit" disabled={loading} className={primaryButtonClassName}>
-            {loading ? "Creating account..." : "Create Account"}
-          </button>
+          <SubmitButton loading={loading} loadingLabel="Creating account...">
+            Create Account
+          </SubmitButton>
 
-          <p className="text-center text-sm text-slate-600">
-            Already have an account?{" "}
-            <Link
-              to="/login"
-              className="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
-            >
-              Login
-            </Link>
-          </p>
+          <AuthFooterLink
+            prompt="Already have an account?"
+            to="/login"
+            label="Sign in."
+          />
         </form>
-      </div>
-    </main>
+      </AuthCard>
+    </AuthLayout>
   );
 }
 

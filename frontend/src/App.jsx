@@ -32,6 +32,8 @@ import HROnboarding from "./pages/hr/HROnboarding";
 import HROnboardingDetail from "./pages/hr/HROnboardingDetail";
 import HRReports from "./pages/hr/HRReports";
 import HRNotifications from "./pages/hr/HRNotifications";
+import HRSettings from "./pages/hr/HRSettings";
+import HRHelpSupport from "./pages/hr/HRHelpSupport";
 import VacancyForm from "./pages/hr/VacancyForm";
 
 import {
@@ -209,6 +211,8 @@ function App() {
           <Route path="onboarding" element={<HROnboarding />} />
           <Route path="onboarding/:id" element={<HROnboardingDetail />} />
           <Route path="notifications" element={<HRNotifications />} />
+          <Route path="settings" element={<HRSettings />} />
+          <Route path="help-support" element={<HRHelpSupport />} />
           <Route path="reports" element={<HRReports />} />
           <Route path="vacancies/new" element={<VacancyForm />} />
           <Route path="vacancies/:id/edit" element={<VacancyForm />} />
