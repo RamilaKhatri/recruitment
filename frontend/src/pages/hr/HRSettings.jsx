@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -17,6 +18,7 @@ import {
   HRCardHeader,
   HRPageHeader
 } from "../../components/hr/HRUI";
+import LogoutConfirmModal from "../../components/LogoutConfirmModal";
 
 const linkClassName =
   "flex items-center justify-between gap-3 rounded-xl border border-hr-border bg-hr-surface px-4 py-3 text-sm font-medium text-hr-text-soft transition hover:border-hr-border-strong hover:bg-hr-background";
@@ -24,10 +26,18 @@ const linkClassName =
 function HRSettings() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [logoutOpen, setLogoutOpen] = useState(false);
+
+  const openLogoutModal = () => {
+    setLogoutOpen(true);
+  };
+
+  const closeLogoutModal = () => {
+    setLogoutOpen(false);
+  };
 
   const handleLogout = async () => {
-    if (!window.confirm("Are you sure you want to log out?")) return;
-
+    setLogoutOpen(false);
     await logoutSession();
     navigate("/login", { replace: true });
   };
@@ -126,7 +136,7 @@ function HRSettings() {
               <button
                 type="button"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-hr-danger px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-95"
-                onClick={handleLogout}
+                onClick={openLogoutModal}
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 Logout
@@ -135,6 +145,13 @@ function HRSettings() {
           </HRCard>
         </div>
       </div>
+
+      {logoutOpen && (
+        <LogoutConfirmModal
+          onCancel={closeLogoutModal}
+          onConfirm={handleLogout}
+        />
+      )}
     </div>
   );
 }

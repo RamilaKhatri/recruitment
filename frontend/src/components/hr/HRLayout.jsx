@@ -29,6 +29,7 @@ import {
 
 import api from "../../utils/api";
 import { logoutSession, useAuth } from "../../utils/auth";
+import LogoutConfirmModal from "../LogoutConfirmModal";
 
 const navGroups = [
   {
@@ -111,6 +112,7 @@ function HRLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [searchValue, setSearchValue] = useState("");
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const profileRef = useRef(null);
@@ -177,9 +179,16 @@ function HRLayout() {
     };
   }, []);
 
-  const handleLogout = async () => {
-    if (!window.confirm("Are you sure you want to log out?")) return;
+  const openLogoutModal = () => {
+    setLogoutOpen(true);
+  };
 
+  const closeLogoutModal = () => {
+    setLogoutOpen(false);
+  };
+
+  const handleLogout = async () => {
+    setLogoutOpen(false);
     setProfileOpen(false);
     setSidebarOpen(false);
     await logoutSession();
@@ -271,7 +280,7 @@ function HRLayout() {
             <button
               type="button"
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-hr-danger transition hover:bg-rose-50"
-              onClick={handleLogout}
+              onClick={openLogoutModal}
             >
               <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               <span>Logout</span>
@@ -426,7 +435,7 @@ function HRLayout() {
                       type="button"
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-hr-danger transition hover:bg-rose-50"
                       role="menuitem"
-                      onClick={handleLogout}
+                      onClick={openLogoutModal}
                     >
                       <LogOut className="h-4 w-4" aria-hidden="true" />
                       Logout
@@ -442,6 +451,13 @@ function HRLayout() {
           <Outlet />
         </main>
       </div>
+
+      {logoutOpen && (
+        <LogoutConfirmModal
+          onCancel={closeLogoutModal}
+          onConfirm={handleLogout}
+        />
+      )}
     </div>
   );
 }
